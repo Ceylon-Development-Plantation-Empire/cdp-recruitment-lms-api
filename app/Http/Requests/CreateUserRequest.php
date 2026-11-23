@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
+
+class CreateUserRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => 'required_if:user_type,admin|nullable|string|max:255',
+            'username' => 'required_if:user_type,admin|nullable|string|max:255|unique:users,username',
+            'email' => 'required_if:user_type,staff|nullable|email|max:255|unique:users,email|unique:employees,email',
+            'password' => 'required_if:user_type,admin|nullable|string|min:8',
+            'user_type' => 'required|in:admin,staff',
+            'role' => 'required|string|exists:roles,name',
+
+            // Staff specific validation (embedded employee details)
+            'f_name' => 'required_if:user_type,staff|nullable|string|max:255',
+            'l_name' => 'required_if:user_type,staff|nullable|string|max:255',
+            'employee_code' => 'required_if:user_type,staff|nullable|string|unique:employees,employee_code',
+            'id_number' => 'nullable|string|unique:employees,id_number',
+            'phone' => 'nullable|string',
+            'branch_id' => 'nullable|exists:branches,id',
+            'zonal_id' => 'nullable|exists:zonals,id',
+            'region_id' => 'nullable|exists:regions,id',
+            'province_id' => 'nullable|exists:provinces,id',
+            'designation_id' => 'required_if:user_type,staff|nullable|exists:designations,id',
+            'reporting_manager_id' => 'nullable|exists:employees,id',
+            'department_id' => 'nullable|exists:departments,id',
+            'employee_type' => 'required_if:user_type,staff|nullable|in:permanent,contract,internship,probation',
+            'id_type' => 'required_if:user_type,staff|nullable|in:nic,passport,driving_license,other',
+            'date_of_birth' => 'nullable|date',
+            'address_line_1' => 'nullable|string',
+            'city' => 'nullable|string',
+            'state' => 'nullable|string',
+            'country' => 'nullable|string',
+            'postal_code' => 'nullable|string',
+            'phone_primary' => 'nullable|string',
+            'phone_secondary' => 'nullable|string',
+            'have_whatsapp' => 'sometimes|boolean',
+            'whatsapp_number' => 'nullable|string',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date',
+            'name_with_initials' => 'nullable|string',
+
+            'is_active' => 'sometimes|boolean',
+            'can_login' => 'sometimes|boolean',
+        ];
+    }
+
+    protected function failedValidation(Validator $validator)
+    {
+        $errorMessages = $validator->errors();
+
+        $fieldErrors = collect($errorMessages->getMessages())->map(function ($messages, $field) {
+            return [
+                'field' => $field,
+                'messages' => $messages,
+            ];
+        })->values();
+
+        $message = $fieldErrors->count() > 1
+            ? 'There are multiple validation errors. Please review the form and correct the issues.'
+            : 'There is an issue with the input for '.$fieldErrors->first()['field'].'.';
+
+        throw new HttpResponseException(response()->json([
+            'message' => $message,
+            'errors' => $fieldErrors,
+        ], 422));
+    }
+}
